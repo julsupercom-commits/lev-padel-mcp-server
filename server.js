@@ -376,13 +376,13 @@ async function checkCourtAvailabilityAdmin(date, durationMin = 60) {
 
   const summary = (data.courts || []).map(court => {
     const courtNum = matchCourtNum(court.courtName);
-    const cat = COURT_CATALOG.find(c => c.num === courtNum);
+    const cat = COURT_CATALOG.find(c => c.num === courtNum) || { offpeak: 1100, peak: 1600, oldOffpeak: 1200, oldPeak: 1400 };
     const blocks = [];
     let blockStart = null, blockPrice = null;
     for (const slot of court.slots) {
       if (isToday && slot.start < minStartTime) continue;
       const [h] = slot.start.split(":").map(Number);
-      const price = cat ? getCourtPrice(cat, h, weekend, date) : slot.price;
+      const price = getCourtPrice(cat, h, weekend, date);
       if (slot.available) {
         if (!blockStart) { blockStart = slot.start; blockPrice = price; }
         else if (price !== blockPrice) { blocks.push({ from: blockStart, to: slot.start, price: blockPrice }); blockStart = slot.start; blockPrice = price; }
@@ -1530,6 +1530,9 @@ async function callOpenAI(messages, senderId, depth = 0) {
           } else {
             const dObj = new Date(args.date + "T12:00:00");
             const isWeekday = dObj.getDay() !== 0 && dObj.getDay() !== 6;
+            const dayNames = ["неділя", "понеділок", "вівторок", "середа", "четвер", "п'ятниця", "субота"];
+            const dayLabel = dayNames[dObj.getDay()];
+            const priceTier = isWeekday ? "БУДНІЙ (офпік до 17:00 = 1100, пік з 17:00 = 1600)" : "ВИХІДНИЙ (весь день = 1600 грн/год)";
 
             const enriched = avail.courts.map(court => {
               const courtNum = matchCourtNum(court.court);
@@ -1584,8 +1587,8 @@ async function callOpenAI(messages, senderId, depth = 0) {
               );
 
               if (atTime.length > 0) {
-                const lines = [`РЕЗУЛЬТАТ: ${atTime.length} кортів ДОСТУПНІ о ${prefTime} на ${dur} хвилин!\n`];
-                lines.push(`ІНСТРУКЦІЯ: Покажи клієнту ВСІ ${atTime.length} кортів нижче! НЕ скорочуй список! Ціна вже ПРАВИЛЬНА — просто бери як є!\n`);
+                const lines = [`РЕЗУЛЬТАТ: ${atTime.length} кортів ДОСТУПНІ о ${prefTime} на ${dur} хвилин! Дата: ${args.date} (${dayLabel}). Тариф: ${priceTier}.\n`];
+                lines.push(`ІНСТРУКЦІЯ: Покажи клієнту ВСІ ${atTime.length} кортів нижче! НЕ скорочуй список! Ціна вже ПРАВИЛЬНА — просто бери totalPrice як є! НЕ підставляй іншу ціну!\n`);
                 for (const c of atTime) {
                   const w = c.availableWindows.find(w => {
                     const [sfH, sfM] = w.canStartFrom.split(":").map(Number);
@@ -1604,8 +1607,8 @@ async function callOpenAI(messages, senderId, depth = 0) {
                 }
                 result = lines.join("\n");
               } else {
-                const lines = [`РЕЗУЛЬТАТ: О ${prefTime} ЖОДЕН корт не доступний на ${dur} хвилин.\n`];
-                lines.push(`ІНСТРУКЦІЯ: Покажи 2-3 найближчих варіанти до ${prefTime}. НЕ показуй всі 10! Ціна вже ПРАВИЛЬНА!\n`);
+                const lines = [`РЕЗУЛЬТАТ: О ${prefTime} ЖОДЕН корт не доступний на ${dur} хвилин. Дата: ${args.date} (${dayLabel}). Тариф: ${priceTier}.\n`];
+                lines.push(`ІНСТРУКЦІЯ: Покажи 2-3 найближчих варіанти до ${prefTime}. НЕ показуй всі 10! Ціна вже ПРАВИЛЬНА — бери totalPrice як є!\n`);
                 const scored = [];
                 for (const c of available) {
                   for (const w of c.availableWindows) {
@@ -1626,8 +1629,8 @@ async function callOpenAI(messages, senderId, depth = 0) {
                 result = lines.join("\n");
               }
             } else {
-              const lines = [`РЕЗУЛЬТАТ: ${available.length} з ${enriched.length} кортів доступні на ${dur} хвилин.\n`];
-              lines.push(`ІНСТРУКЦІЯ: Покажи ВСІ ${available.length} кортів клієнту! НЕ скорочуй! Ціна вже ПРАВИЛЬНА — просто бери як є!\n`);
+              const lines = [`РЕЗУЛЬТАТ: ${available.length} з ${enriched.length} кортів доступні на ${dur} хвилин. Дата: ${args.date} (${dayLabel}). Тариф: ${priceTier}.\n`];
+              lines.push(`ІНСТРУКЦІЯ: Покажи ВСІ ${available.length} кортів клієнту! НЕ скорочуй! Ціна вже ПРАВИЛЬНА — бери totalPrice як є! НЕ підставляй іншу ціну!\n`);
               for (const c of available) {
                 for (const w of c.availableWindows) {
                   lines.push(`- ${c.court} (${c.type}): ${w.canStartFrom}–${w.canStartUntil}, ${w.totalPrice} грн за ${dur} хв${w.isPromo ? " 🔥 акція: 2 год за ціною 1!" : ""}`);
