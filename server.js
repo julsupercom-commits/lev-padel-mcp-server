@@ -2180,14 +2180,23 @@ app.post("/webhook", async (req, res) => {
         const echoRecipient = event.recipient?.id;
         const echoText = (event.message?.text || "").trim().substring(0, 100);
         const echoMid = event.message?.mid;
+        const echoAppId = String(event.message?.app_id || "");
 
         if (echoRecipient && (echoText || echoMid)) {
           let isBotEcho = false;
-          if (echoMid && botSentMessageIds.has(echoMid)) {
+
+          // PRIMARY: app_id match — most reliable, survives deploys
+          if (echoAppId && echoAppId === META_APP_ID) {
+            isBotEcho = true;
+          }
+
+          // SECONDARY: message_id tracking
+          if (!isBotEcho && echoMid && botSentMessageIds.has(echoMid)) {
             botSentMessageIds.delete(echoMid);
             isBotEcho = true;
           }
 
+          // TERTIARY: text matching fallback
           if (!isBotEcho && echoText) {
             const sentList = botSentTexts.get(echoRecipient);
             const matchIdx = sentList
@@ -2201,7 +2210,7 @@ app.post("/webhook", async (req, res) => {
           }
 
           if (isBotEcho) {
-            console.log(`[Echo] Bot echo for ${echoRecipient}`);
+            console.log(`[Echo] Bot echo for ${echoRecipient} (app_id=${echoAppId})`);
           } else {
             if (echoText && echoText.toLowerCase().startsWith("/bot")) {
               humanTakeover.delete(echoRecipient);
@@ -2209,7 +2218,7 @@ app.post("/webhook", async (req, res) => {
             } else {
               humanTakeover.set(echoRecipient, Date.now());
               cancelFollowup(echoRecipient);
-              console.log(`[Takeover] ✅ Admin replied to ${echoRecipient}, bot paused for 2 hours`);
+              console.log(`[Takeover] ✅ Admin replied to ${echoRecipient}, bot paused for 2h (app_id=${echoAppId})`);
             }
           }
         }
