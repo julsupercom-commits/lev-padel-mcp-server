@@ -37,13 +37,13 @@ const LUCKYFIT_API_KEY = process.env.LUCKYFIT_API_KEY || "";
 const LUCKYFIT_MCP_URL = "https://my.lucky.fitness/api/mcp";
 let mcpReqId = 100;
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
-const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || "-5388739834";
+const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || "";
 
 // ─── Instagram Bot Config ────────────────────────────────
 const INSTAGRAM_ACCESS_TOKEN = process.env.INSTAGRAM_ACCESS_TOKEN || "";
-const INSTAGRAM_VERIFY_TOKEN = process.env.INSTAGRAM_VERIFY_TOKEN || "levpadel2026";
+const INSTAGRAM_VERIFY_TOKEN = process.env.INSTAGRAM_VERIFY_TOKEN || "";
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || "";
-const META_APP_ID = process.env.META_APP_ID || "2169480773970275";
+const META_APP_ID = process.env.META_APP_ID || "";
 const META_APP_SECRET = process.env.META_APP_SECRET || "";
 const RAILWAY_URL = process.env.RAILWAY_PUBLIC_DOMAIN
   ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`
