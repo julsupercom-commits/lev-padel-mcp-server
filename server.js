@@ -2159,9 +2159,31 @@ app.get("/test-telegram", async (req, res) => {
       body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: "✅ Тест: бот підключений до групи!", parse_mode: "HTML" }),
     });
     const data = await r.json();
-    res.json({ ok: data.ok, result: data.ok ? "Message sent" : data.description });
+    if (!data.ok && data.parameters?.migrate_to_chat_id) {
+      res.json({ ok: false, result: data.description, new_chat_id: data.parameters.migrate_to_chat_id });
+    } else {
+      res.json({ ok: data.ok, result: data.ok ? "Message sent" : data.description });
+    }
   } catch (err) {
     res.json({ ok: false, error: err.message });
+  }
+});
+
+app.get("/tg-chat-id", async (req, res) => {
+  if (!TELEGRAM_BOT_TOKEN) return res.json({ error: "No bot token" });
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates`);
+    const data = await r.json();
+    const chatIds = new Set();
+    if (data.ok && data.result) {
+      for (const u of data.result) {
+        const chat = u.message?.chat || u.my_chat_member?.chat;
+        if (chat) chatIds.add(`${chat.id} (${chat.title || chat.type})`);
+      }
+    }
+    res.json({ chats: [...chatIds], current_config: TELEGRAM_CHAT_ID });
+  } catch (err) {
+    res.json({ error: err.message });
   }
 });
 
