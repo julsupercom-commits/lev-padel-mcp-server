@@ -36,7 +36,7 @@ const LUCKYFIT_API = "https://my.lucky.fitness/api/leads";
 const LUCKYFIT_API_KEY = process.env.LUCKYFIT_API_KEY || "";
 const LUCKYFIT_MCP_URL = "https://my.lucky.fitness/api/mcp";
 let mcpReqId = 100;
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "8701730693:AAGh4jbnSQn5gRDSZ-Oc8RtY5KcgFrtKPjw";
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || "-5388739834";
 
 // ─── Instagram Bot Config ────────────────────────────────
