@@ -2146,6 +2146,25 @@ app.get("/auth/callback", async (req, res) => {
   }
 });
 
+// ─── Test Telegram connection ────────────────
+
+app.get("/test-telegram", async (req, res) => {
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+    return res.json({ ok: false, error: "Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID" });
+  }
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: "✅ Тест: бот підключений до групи!", parse_mode: "HTML" }),
+    });
+    const data = await r.json();
+    res.json({ ok: data.ok, result: data.ok ? "Message sent" : data.description });
+  } catch (err) {
+    res.json({ ok: false, error: err.message });
+  }
+});
+
 // ─── Webhook Verification (Meta challenge) ────────────────
 
 app.get("/webhook", (req, res) => {
