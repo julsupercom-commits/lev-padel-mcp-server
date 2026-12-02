@@ -286,8 +286,11 @@ async function checkCourtAvailabilityMCP(date, durationMin = 60) {
   const d = new Date(date + "T12:00:00");
   const weekend = d.getDay() === 0 || d.getDay() === 6;
 
+  const holidayMCP = HOLIDAY_SCHEDULE[date];
+  const maxHourMCP = holidayMCP?.closesAt || 23;
+
   const SLOTS = [];
-  for (let h = 7; h < 23; h++) {
+  for (let h = 7; h < maxHourMCP; h++) {
     SLOTS.push(`${String(h).padStart(2, "0")}:00`);
     SLOTS.push(`${String(h).padStart(2, "0")}:30`);
   }
@@ -374,6 +377,9 @@ async function checkCourtAvailabilityAdmin(date, durationMin = 60) {
   const d = new Date(date + "T12:00:00");
   const weekend = d.getDay() === 0 || d.getDay() === 6;
 
+  const holidayAdmin = HOLIDAY_SCHEDULE[date];
+  const maxTimeAdmin = holidayAdmin?.closesAt ? `${String(holidayAdmin.closesAt).padStart(2, "0")}:00` : null;
+
   const summary = (data.courts || []).map(court => {
     const courtNum = matchCourtNum(court.courtName);
     const cat = COURT_CATALOG.find(c => c.num === courtNum) || { offpeak: 1100, peak: 1600, oldOffpeak: 1200, oldPeak: 1400 };
@@ -381,6 +387,7 @@ async function checkCourtAvailabilityAdmin(date, durationMin = 60) {
     let blockStart = null, blockPrice = null;
     for (const slot of court.slots) {
       if (isToday && slot.start < minStartTime) continue;
+      if (maxTimeAdmin && slot.start >= maxTimeAdmin) continue;
       const [h] = slot.start.split(":").map(Number);
       const price = getCourtPrice(cat, h, weekend, date);
       if (slot.available) {
@@ -401,7 +408,19 @@ async function checkCourtAvailabilityAdmin(date, durationMin = 60) {
   return { error: false, date: data.date, courts: summary };
 }
 
+const HOLIDAY_SCHEDULE = {
+  "2026-12-25": { closed: true, label: "25 грудня — Різдво" },
+  "2027-01-01": { closed: true, label: "1 січня — Новий рік" },
+  "2026-12-24": { closesAt: 16, label: "24 грудня — скорочений день до 16:00" },
+  "2026-12-31": { closesAt: 16, label: "31 грудня — скорочений день до 16:00" },
+};
+
 async function checkCourtAvailability(date, durationMin = 60) {
+  const holiday = HOLIDAY_SCHEDULE[date];
+  if (holiday?.closed) {
+    return { error: true, text: `🎄 На жаль, ${holiday.label} клуб не працює. Оберіть, будь ласка, іншу дату!` };
+  }
+
   let admin, mcp;
   try {
     [admin, mcp] = await Promise.all([
@@ -697,6 +716,16 @@ const BOT_SYSTEM_PROMPT = `# AI-бот LEV Padel Club · Instagram DM
 Що таке падел: динамічний ракетковий спорт, що поєднує теніс і сквош. Грають у парі (2×2) на закритому корті 10×20м з прозорими стінками, від яких м'яч відбивається. Ракетки короткі, суцільні, без струн. Подача знизу. Підходить для будь-якого віку та рівня.
 
 Зручності: душові, роздягальні з шафами, міні-кафе з лаунж-зоною (кава, снеки, міні-бар), Wi-Fi, автономне електропостачання (працюємо навіть при відключенні світла).
+
+## 🎄 СВЯТКОВИЙ РОЗКЛАД (грудень 2024 — січень 2025)
+⚠️⚠️ КРИТИЧНО — перевіряй ЦЕ перед кожним бронюванням!
+- 24 грудня — СКОРОЧЕНИЙ ДЕНЬ, клуб працює до 16:00. НЕ пропонуй слоти після 16:00!
+- 25 грудня — ВИХІДНИЙ, клуб ЗАКРИТИЙ. НЕ пропонуй бронювання на цей день!
+- 31 грудня — СКОРОЧЕНИЙ ДЕНЬ, клуб працює до 16:00. НЕ пропонуй слоти після 16:00!
+- 1 січня — ВИХІДНИЙ, клуб ЗАКРИТИЙ. НЕ пропонуй бронювання на цей день!
+
+Якщо клієнт хоче забронювати на 25.12 або 01.01 — відповідай: «На жаль, 25 грудня (1 січня) клуб не працює 🎄 Оберіть, будь ласка, іншу дату!»
+Якщо клієнт хоче забронювати на 24.12 або 31.12 після 16:00 — відповідай: «24 грудня (31 грудня) клуб працює до 16:00 🎄 Можу запропонувати слот до 16:00, або оберіть іншу дату!»
 
 ## КОРТИ (10 шт.)
 
