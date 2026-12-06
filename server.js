@@ -34,8 +34,6 @@ const RAILWAY_API =
   "https://lev-padel-admin.up.railway.app/api/public/availability";
 const LUCKYFIT_API = "https://my.lucky.fitness/api/leads";
 const LUCKYFIT_API_KEY = process.env.LUCKYFIT_API_KEY || "";
-const LUCKYFIT_MCP_URL = "https://my.lucky.fitness/api/mcp";
-let mcpReqId = 100;
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || "";
 
@@ -202,7 +200,7 @@ function cleanConversations() {
 
 // ─── Shared Tool Functions ───────────────────────────────
 
-// ─── Lucky Fit MCP: real-time court reservations ─────────
+// ─── Court availability (Admin API) ─────────────────────
 const NEW_PRICES_DATE = "2026-11-01";
 
 const COURT_CATALOG = [
@@ -231,142 +229,6 @@ function matchCourtNum(itemName) {
   if (m) return parseInt(m[1]);
   if (/isolar|1[xх]1/i.test(itemName)) return 0;
   return -1;
-}
-
-async function mcpQueryOnce(sql) {
-  const id = ++mcpReqId;
-  const ctrl = new AbortController();
-  const tm = setTimeout(() => ctrl.abort(), 20000);
-  try {
-    const res = await fetch(LUCKYFIT_MCP_URL, {
-      method: "POST",
-      headers: { "Api-Key": LUCKYFIT_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        method: "tools/call",
-        params: { name: "run_query", arguments: { sql, limit: 500 } },
-        id,
-      }),
-      signal: ctrl.signal,
-    });
-    clearTimeout(tm);
-    const json = await res.json();
-    if (json.error) throw new Error(json.error.message || "MCP RPC error");
-    const text = json.result?.content?.[0]?.text;
-    if (!text) throw new Error("Empty MCP response");
-    const parsed = JSON.parse(text);
-    return parsed.rows || [];
-  } catch (err) {
-    clearTimeout(tm);
-    throw err;
-  }
-}
-
-async function mcpQuery(sql) {
-  const MAX_RETRIES = 3;
-  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-    try {
-      return await mcpQueryOnce(sql);
-    } catch (err) {
-      console.error(`[MCP] Attempt ${attempt}/${MAX_RETRIES} failed: ${err.message}`);
-      if (attempt === MAX_RETRIES) throw err;
-      await new Promise(r => setTimeout(r, 1000 * attempt));
-    }
-  }
-}
-
-function calcBookingSlots(startHour, amount, courtCfg, isWeekend, dateStr) {
-  const peakPrice = dateStr >= NEW_PRICES_DATE ? courtCfg.peak : courtCfg.oldPeak;
-  const offpeakPrice = dateStr >= NEW_PRICES_DATE ? courtCfg.offpeak : courtCfg.oldOffpeak;
-  const peakFrom = courtCfg.peakFrom || 17;
-  if (isWeekend) return Math.round((amount / peakPrice) * 2);
-  if (startHour >= peakFrom) return Math.round((amount / peakPrice) * 2);
-  const offpeakAvail = peakFrom - startHour;
-  const maxOffpeakCost = offpeakAvail * offpeakPrice;
-  if (amount <= maxOffpeakCost + 50) return Math.round((amount / offpeakPrice) * 2);
-  const peakHours = (amount - offpeakAvail * offpeakPrice) / peakPrice;
-  return Math.round((offpeakAvail + peakHours) * 2);
-}
-
-async function checkCourtAvailabilityMCP(date, durationMin = 60) {
-  const rows = await mcpQuery(
-    `SELECT date, item, amount FROM v_client_reserves_object ` +
-    `WHERE date >= '${date}' AND date < DATE_ADD('${date}', INTERVAL 1 DAY) ` +
-    `AND is_cancelled = 0 ORDER BY item, date`
-  );
-  console.log(`[MCP] Got ${rows.length} court bookings for ${date}`);
-
-  const d = new Date(date + "T12:00:00");
-  const weekend = d.getDay() === 0 || d.getDay() === 6;
-
-  const holidayMCP = HOLIDAY_SCHEDULE[date];
-  const maxHourMCP = holidayMCP?.closesAt || 23;
-
-  const SLOTS = [];
-  for (let h = 7; h < maxHourMCP; h++) {
-    SLOTS.push(`${String(h).padStart(2, "0")}:00`);
-    SLOTS.push(`${String(h).padStart(2, "0")}:30`);
-  }
-
-  const now = new Date();
-  const kyivNow = new Date(now.toLocaleString("en-US", { timeZone: "Europe/Kyiv" }));
-  const todayStr = kyivNow.toISOString().slice(0, 10);
-  const isToday = date === todayStr;
-  const minStartMins = isToday
-    ? (kyivNow.getMinutes() > 0 ? (kyivNow.getHours() + 1) * 60 : kyivNow.getHours() * 60)
-    : 7 * 60;
-
-  if (isToday) console.log(`[MCP] Today filter: skip slots before ${Math.floor(minStartMins / 60)}:${String(minStartMins % 60).padStart(2, "0")}`);
-
-  const summary = COURT_CATALOG.map(court => {
-    const avail = new Array(SLOTS.length).fill(true);
-    const courtRows = rows.filter(r => matchCourtNum(r.item) === court.num);
-
-    for (const bk of courtRows) {
-      const utc = new Date(bk.date);
-      const kyiv = new Date(utc.toLocaleString("en-US", { timeZone: "Europe/Kyiv" }));
-      const sH = kyiv.getHours(), sM = kyiv.getMinutes();
-      const label = `${String(sH).padStart(2, "0")}:${String(sM).padStart(2, "0")}`;
-      let idx = SLOTS.indexOf(label);
-      if (idx === -1) {
-        const mins = sH * 60 + sM;
-        idx = SLOTS.findIndex(s => { const [h, m] = s.split(":").map(Number); return h * 60 + m >= mins; });
-      }
-      if (idx === -1) continue;
-      const numSlots = calcBookingSlots(sH + sM / 60, parseFloat(bk.amount), court, weekend, date);
-      for (let i = 0; i < numSlots && idx + i < avail.length; i++) avail[idx + i] = false;
-    }
-
-    const blocks = [];
-    let bStart = null, bPrice = null;
-    for (let i = 0; i < SLOTS.length; i++) {
-      const [h] = SLOTS[i].split(":").map(Number);
-      const slotMins = h * 60 + parseInt(SLOTS[i].split(":")[1]);
-      if (isToday && slotMins < minStartMins) continue;
-      const price = getCourtPrice(court, h, weekend, date);
-      if (avail[i]) {
-        if (bStart === null) { bStart = SLOTS[i]; bPrice = price; }
-        else if (price !== bPrice) { blocks.push({ from: bStart, to: SLOTS[i], price: bPrice }); bStart = SLOTS[i]; bPrice = price; }
-      } else {
-        if (bStart !== null) { blocks.push({ from: bStart, to: SLOTS[i], price: bPrice }); bStart = null; }
-      }
-    }
-    if (bStart !== null) blocks.push({ from: bStart, to: "23:00", price: bPrice });
-
-    const allBlocks = blocks
-      .map(b => {
-        const [fH, fM] = b.from.split(":").map(Number);
-        const [tH, tM] = b.to.split(":").map(Number);
-        return { ...b, durationMinutes: (tH * 60 + tM) - (fH * 60 + fM) };
-      });
-
-    return {
-      court: court.name,
-      availableBlocks: allBlocks,
-    };
-  });
-
-  return { error: false, date, courts: summary };
 }
 
 async function checkCourtAvailabilityAdmin(date, durationMin = 60) {
@@ -445,121 +307,14 @@ async function checkCourtAvailability(date, durationMin = 60) {
     return { error: true, text: `🎄 На жаль, ${holiday.label} клуб не працює. Оберіть, будь ласка, іншу дату!` };
   }
 
-  // Admin API is primary — it has slot-level availability from LuckyFit directly
   try {
-    const admin = await checkCourtAvailabilityAdmin(date, durationMin);
-    console.log(`[Availability] Using Admin API (primary)`);
-    return admin;
+    const result = await checkCourtAvailabilityAdmin(date, durationMin);
+    console.log(`[Availability] Admin API OK`);
+    return result;
   } catch (err) {
     console.error(`[Availability] Admin API failed: ${err.message}`);
+    return { error: true, text: "Не вдалося перевірити доступність. Спробуйте пізніше або зателефонуйте +380 (77) 732 00 00" };
   }
-
-  // Fallback to LuckyFit MCP if admin API is down
-  try {
-    const mcp = await checkCourtAvailabilityMCP(date, durationMin);
-    console.log(`[Availability] Using LuckyFit MCP (fallback)`);
-    return mcp;
-  } catch (err) {
-    console.error(`[Availability] LuckyFit MCP also failed: ${err.message}`);
-  }
-
-  return { error: true, text: "Не вдалося перевірити доступність. Спробуйте пізніше або зателефонуйте +380 (77) 732 00 00" };
-}
-
-function mergeAvailability(admin, mcp, date, durationMin) {
-  const d = new Date(date + "T12:00:00");
-  const weekend = d.getDay() === 0 || d.getDay() === 6;
-  const SLOTS = [];
-  for (let h = 7; h < 23; h++) {
-    SLOTS.push(`${String(h).padStart(2, "0")}:00`);
-    SLOTS.push(`${String(h).padStart(2, "0")}:30`);
-  }
-
-  // Build per-court booked sets from admin blocks
-  const merged = admin.courts.map(adminCourt => {
-    const adminBooked = new Set();
-    if (Array.isArray(adminCourt.availableBlocks)) {
-      // Admin gives available blocks — everything else is booked
-      const freeSlots = new Set();
-      for (const blk of adminCourt.availableBlocks) {
-        const [fH, fM] = blk.from.split(":").map(Number);
-        const [tH, tM] = blk.to.split(":").map(Number);
-        const startMins = fH * 60 + fM;
-        const endMins = tH * 60 + tM;
-        for (const s of SLOTS) {
-          const [h, m] = s.split(":").map(Number);
-          const mins = h * 60 + m;
-          if (mins >= startMins && mins < endMins) freeSlots.add(s);
-        }
-      }
-      for (const s of SLOTS) {
-        if (!freeSlots.has(s)) adminBooked.add(s);
-      }
-    } else {
-      // No available blocks = all booked
-      for (const s of SLOTS) adminBooked.add(s);
-    }
-
-    // Find matching MCP court and add its booked slots
-    const courtNum = matchCourtNum(adminCourt.court);
-    const mcpCourt = mcp.courts.find(c => {
-      const cat = COURT_CATALOG.find(cc => cc.name === c.court);
-      return cat && cat.num === courtNum;
-    });
-    const mcpBooked = new Set();
-    if (mcpCourt && Array.isArray(mcpCourt.availableBlocks)) {
-      const mcpFree = new Set();
-      for (const blk of mcpCourt.availableBlocks) {
-        const [fH, fM] = blk.from.split(":").map(Number);
-        const [tH, tM] = blk.to.split(":").map(Number);
-        const startMins = fH * 60 + fM;
-        const endMins = tH * 60 + tM;
-        for (const s of SLOTS) {
-          const [h, m] = s.split(":").map(Number);
-          const mins = h * 60 + m;
-          if (mins >= startMins && mins < endMins) mcpFree.add(s);
-        }
-      }
-      for (const s of SLOTS) {
-        if (!mcpFree.has(s)) mcpBooked.add(s);
-      }
-    }
-
-    // Union: booked if EITHER says booked
-    const allBooked = new Set([...adminBooked, ...mcpBooked]);
-    const extra = [...mcpBooked].filter(s => !adminBooked.has(s));
-    if (extra.length > 0) console.log(`[Merge] ${adminCourt.court}: MCP added ${extra.length} extra booked slots`);
-
-    // Rebuild available blocks from merged data
-    const blocks = [];
-    let bStart = null, bPrice = null;
-    for (const s of SLOTS) {
-      const [h] = s.split(":").map(Number);
-      const cat = COURT_CATALOG.find(c => c.num === courtNum) || { offpeak: 1100, peak: 1600, oldOffpeak: 1200, oldPeak: 1400 };
-      const price = getCourtPrice(cat, h, weekend, date);
-      if (!allBooked.has(s)) {
-        if (bStart === null) { bStart = s; bPrice = price; }
-        else if (price !== bPrice) { blocks.push({ from: bStart, to: s, price: bPrice }); bStart = s; bPrice = price; }
-      } else {
-        if (bStart !== null) { blocks.push({ from: bStart, to: s, price: bPrice }); bStart = null; }
-      }
-    }
-    if (bStart !== null) blocks.push({ from: bStart, to: "23:00", price: bPrice });
-
-    const allBlocks = blocks
-      .map(b => {
-        const [fH, fM] = b.from.split(":").map(Number);
-        const [tH, tM] = b.to.split(":").map(Number);
-        return { ...b, durationMinutes: (tH * 60 + tM) - (fH * 60 + fM) };
-      });
-
-    return {
-      court: adminCourt.court,
-      availableBlocks: allBlocks,
-    };
-  });
-
-  return { error: false, date, courts: merged };
 }
 
 async function createLeadInCRM({ name, phone, instagram, notes }) {
