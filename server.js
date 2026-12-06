@@ -233,10 +233,10 @@ function matchCourtNum(itemName) {
   return -1;
 }
 
-async function mcpQuery(sql) {
+async function mcpQueryOnce(sql) {
   const id = ++mcpReqId;
   const ctrl = new AbortController();
-  const tm = setTimeout(() => ctrl.abort(), 15000);
+  const tm = setTimeout(() => ctrl.abort(), 20000);
   try {
     const res = await fetch(LUCKYFIT_MCP_URL, {
       method: "POST",
@@ -259,6 +259,19 @@ async function mcpQuery(sql) {
   } catch (err) {
     clearTimeout(tm);
     throw err;
+  }
+}
+
+async function mcpQuery(sql) {
+  const MAX_RETRIES = 3;
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      return await mcpQueryOnce(sql);
+    } catch (err) {
+      console.error(`[MCP] Attempt ${attempt}/${MAX_RETRIES} failed: ${err.message}`);
+      if (attempt === MAX_RETRIES) throw err;
+      await new Promise(r => setTimeout(r, 1000 * attempt));
+    }
   }
 }
 
