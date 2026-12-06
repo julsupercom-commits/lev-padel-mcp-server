@@ -370,12 +370,23 @@ async function checkCourtAvailabilityMCP(date, durationMin = 60) {
 }
 
 async function checkCourtAvailabilityAdmin(date, durationMin = 60) {
-  const ctrlAvail = new AbortController();
-  const tmAvail = setTimeout(() => ctrlAvail.abort(), 15000);
-  const res = await fetch(`${RAILWAY_API}?date=${date}`, { signal: ctrlAvail.signal });
-  clearTimeout(tmAvail);
-  if (!res.ok) throw new Error(`Admin API ${res.status}`);
-  const data = await res.json();
+  let data;
+  const MAX_RETRIES = 3;
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const ctrl = new AbortController();
+      const tm = setTimeout(() => ctrl.abort(), 20000);
+      const res = await fetch(`${RAILWAY_API}?date=${date}`, { signal: ctrl.signal });
+      clearTimeout(tm);
+      if (!res.ok) throw new Error(`Admin API ${res.status}`);
+      data = await res.json();
+      break;
+    } catch (err) {
+      console.error(`[Admin] Attempt ${attempt}/${MAX_RETRIES} failed: ${err.message}`);
+      if (attempt === MAX_RETRIES) throw err;
+      await new Promise(r => setTimeout(r, 1000 * attempt));
+    }
+  }
 
   const now = new Date();
   const kyivNow = new Date(now.toLocaleString("en-US", { timeZone: "Europe/Kyiv" }));
@@ -434,21 +445,25 @@ async function checkCourtAvailability(date, durationMin = 60) {
     return { error: true, text: `🎄 На жаль, ${holiday.label} клуб не працює. Оберіть, будь ласка, іншу дату!` };
   }
 
-  // LuckyFit MCP is the ONLY source of truth for availability
-  let mcp;
+  // Admin API is primary — it has slot-level availability from LuckyFit directly
   try {
-    mcp = await checkCourtAvailabilityMCP(date, durationMin);
+    const admin = await checkCourtAvailabilityAdmin(date, durationMin);
+    console.log(`[Availability] Using Admin API (primary)`);
+    return admin;
   } catch (err) {
-    console.error(`[Availability] LuckyFit MCP failed: ${err.message}`);
-    return { error: true, text: "Не вдалося перевірити доступність. Спробуйте пізніше або зателефонуйте +380 (77) 732 00 00" };
+    console.error(`[Availability] Admin API failed: ${err.message}`);
   }
 
-  if (!mcp) {
-    return { error: true, text: "Не вдалося перевірити доступність. Спробуйте пізніше або зателефонуйте +380 (77) 732 00 00" };
+  // Fallback to LuckyFit MCP if admin API is down
+  try {
+    const mcp = await checkCourtAvailabilityMCP(date, durationMin);
+    console.log(`[Availability] Using LuckyFit MCP (fallback)`);
+    return mcp;
+  } catch (err) {
+    console.error(`[Availability] LuckyFit MCP also failed: ${err.message}`);
   }
 
-  console.log(`[Availability] Using LuckyFit MCP only`);
-  return mcp;
+  return { error: true, text: "Не вдалося перевірити доступність. Спробуйте пізніше або зателефонуйте +380 (77) 732 00 00" };
 }
 
 function mergeAvailability(admin, mcp, date, durationMin) {
