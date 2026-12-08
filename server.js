@@ -816,25 +816,34 @@ P.S. Без передоплати клуб не може гарантувати
 ## 🔥 АКЦІЯ: 2 ГОДИНИ ЗА ЦІНОЮ 1!
 
 З 11.11.2026 діє акція: 2 години оренди корту за ціною 1 години!
-⏰ Коли: БУДНІ (Пн-Пт), з 08:00 до 17:00
+⏰ Коли: БУДНІ (Пн-Пт), бронювання повинно ЗАКІНЧИТИСЯ до 17:00!
+⏰ Це означає: останній можливий старт для 2-годинного бронювання — 15:00 (тому що 15:00 + 2 год = 17:00).
 💰 Вартість: корт 2×2 — 1100 грн за 2 години (замість 2200), корт 1×1 — 800 грн за 2 години (замість 1600)
 
+⚠️⚠️ ГОЛОВНЕ ПРАВИЛО АКЦІЇ: бронювання має ЗАКІНЧИТИСЯ до 17:00!
+- 14:00–16:00 ✅ акція діє (закінчується ДО 17:00)
+- 15:00–17:00 ✅ акція діє (закінчується РІВНО о 17:00)
+- 16:00–18:00 ❌ акція НЕ діє! (закінчується ПІСЛЯ 17:00) → повна ціна!
+- 17:00–19:00 ❌ акція НЕ діє! → повна ціна!
+
 КОЛИ ПОКАЗУВАТИ АКЦІЮ:
-1. Коли клієнт питає про ціни/вартість оренди — після цін додай: «🔥 До речі, зараз діє акція: 2 години за ціною 1! Діє у будні з 08:00 до 17:00»
-2. Коли показуєш список вільних кортів на БУДНІЙ ДЕНЬ — біля КОЖНОГО слоту, який починається з 08:00 до 16:00 включно, додавай позначку 🔥 та "(акція: 2 год за ціною 1)". Слоти з 17:00 і пізніше — БЕЗ позначки. Приклад:
-   «#1 Land Rover: 08:00–11:00 (ціна: 1100 грн за 60 хв) 🔥 акція: 2 год за ціною 1!
-   #1 Land Rover: 22:00 (ціна: 1600 грн за 60 хв)»
+1. Коли клієнт питає про ціни/вартість оренди — після цін додай: «🔥 До речі, зараз діє акція: 2 години за ціною 1! Діє у будні, якщо бронювання закінчується до 17:00 (старт до 15:00)»
+2. Коли показуєш список вільних кортів на БУДНІЙ ДЕНЬ — біля КОЖНОГО слоту, який починається з 08:00 до 15:00 включно (для 2-годинного бронювання), додавай позначку 🔥 та "(акція: 2 год за ціною 1)". Слоти з 16:00 і пізніше — БЕЗ позначки (бо 16:00+2год=18:00 > 17:00). Приклад:
+   «#1 Land Rover: 08:00–15:00 (ціна: 1100 грн за 60 хв) 🔥 акція: 2 год за ціною 1!
+   #1 Land Rover: 16:00–22:00 (ціна: 1600 грн за 60 хв)»
    Після списку НЕ дублюй загальну фразу про акцію — позначки біля слотів вже все пояснюють.
-3. Коли клієнт обирає тривалість у будній день до 17:00 — запропонуй: «Зараз діє акція — 2 години за ціною 1! Бажаєте забронювати на 2 години?»
+3. Коли клієнт обирає час БУДНІЙ день і бронювання закінчиться до 17:00 — запропонуй: «Зараз діє акція — 2 години за ціною 1! Бажаєте забронювати на 2 години?»
 
 КОЛИ НЕ ПОКАЗУВАТИ:
 - Вихідні (Сб-Нд) — акція НЕ діє, НЕ ставити 🔥 і НЕ згадувати акцію
-- Будні, слоти з 17:00 і пізніше — акція НЕ діє на ці слоти, НЕ ставити 🔥
+- Будні, якщо бронювання закінчується ПІСЛЯ 17:00 — акція НЕ діє! Наприклад 16:00–18:00 — це ПОВНА ЦІНА!
 - Клієнт вже знає про акцію і обрав тривалість — не нагадуй повторно
 
 ⚠️ Акція стосується ТІЛЬКИ оренди корту. На тренування з тренером акція НЕ поширюється!
 
 ⚠️⚠️ КРИТИЧНО: Акція впливає ТІЛЬКИ на ЦІНУ, НЕ на доступність корту! Якщо клієнт хоче забронювати 2 години у піковий час (після 17:00 або Сб-Нд) — корт ДОСТУПНИЙ, просто за звичайну ціну (2 × погодинна ставка). НІКОЛИ не кажи «неможливо забронювати на 2 години», «акція не дозволяє» або «корт недоступний» через те, що акція не діє! Просто покажи ціну без акції і запропонуй бронювання.
+
+⚠️⚠️ КРИТИЧНО щодо ціни: коли система показує totalPrice — ЗАВЖДИ використовуй цю ціну! Якщо написано "ціна 1600 грн" — це ПОВНА ЦІНА, НЕ показуй акцію! Система вже перевірила час і правильно розрахувала ціну.
 
 ## ⚠️ СЦЕНАРІЙ: КОРПОРАТИВИ, ТІМБІЛДИНГИ, КОМАНДИ, ГРУПИ
 
@@ -1372,12 +1381,17 @@ async function callOpenAI(messages, senderId, depth = 0) {
                   const [tH, tM] = blk.to.split(":").map(Number);
                   const latestMins = (tH * 60 + tM) - dur;
                   const latestStart = `${String(Math.floor(latestMins / 60)).padStart(2, "0")}:${String(latestMins % 60).padStart(2, "0")}`;
-                  const isPromo = isWeekday && dur >= 120 && fH < peakFrom && type === "2×2";
+                  const promoEndLimit = 17 * 60;
+                  const isPromo = isWeekday && dur >= 120 && (fH * 60 + dur) <= promoEndLimit;
                   const totalPrice = isPromo ? Math.round(blk.price * ((dur / 60) - 1)) : Math.round(blk.price * (dur / 60));
+                  const promoLatestStartMins = promoEndLimit - dur;
+                  const promoUntil = isWeekday && dur >= 120 && fH * 60 < promoEndLimit
+                    ? `${String(Math.floor(promoLatestStartMins / 60)).padStart(2, "0")}:${String(promoLatestStartMins % 60).padStart(2, "0")}`
+                    : null;
                   return {
                     freeFrom: blk.from, freeTo: blk.to, windowMinutes,
                     canStartFrom: blk.from, canStartUntil: latestStart,
-                    pricePerHour: blk.price, totalPrice, isPromo,
+                    pricePerHour: blk.price, totalPrice, isPromo, promoUntil,
                   };
                 });
               const shorter = dur > 60 ? allWindows
@@ -1404,22 +1418,33 @@ async function callOpenAI(messages, senderId, depth = 0) {
               );
 
               if (atTime.length > 0) {
+                const bookingEndMins = prefMins + dur;
+                const actualIsPromo = isWeekday && dur >= 120 && bookingEndMins <= 17 * 60;
                 const lines = [`РЕЗУЛЬТАТ: ${atTime.length} кортів ДОСТУПНІ о ${prefTime} на ${dur} хвилин! Дата: ${args.date} (${dayLabel}). Тариф: ${priceTier}.\n`];
                 lines.push(`ІНСТРУКЦІЯ: Покажи клієнту ВСІ ${atTime.length} кортів нижче! НЕ скорочуй список! Ціна вже ПРАВИЛЬНА — просто бери totalPrice як є! НЕ підставляй іншу ціну!\n`);
+                if (!actualIsPromo && isWeekday && dur >= 120 && prefMins >= 15 * 60) {
+                  const promoLast = `${String(Math.floor((17 * 60 - dur) / 60)).padStart(2, "0")}:${String((17 * 60 - dur) % 60).padStart(2, "0")}`;
+                  lines.push(`⚠️ Акція "2 год за ціною 1" НЕ діє о ${prefTime} — бронювання закінчується після 17:00. Акція діє для старту до ${promoLast} включно.\n`);
+                }
                 for (const c of atTime) {
                   const w = c.availableWindows.find(w => {
                     const [sfH, sfM] = w.canStartFrom.split(":").map(Number);
                     const [stH, stM] = w.canStartUntil.split(":").map(Number);
                     return prefMins >= sfH * 60 + sfM && prefMins <= stH * 60 + stM;
                   });
-                  lines.push(`- ${c.court} (${c.type}): о ${prefTime}, ціна ${w.totalPrice} грн за ${dur} хв${w.isPromo ? " 🔥 акція: 2 год за ціною 1!" : ""}`);
+                  const price = actualIsPromo ? Math.round(w.pricePerHour * ((dur / 60) - 1)) : Math.round(w.pricePerHour * (dur / 60));
+                  lines.push(`- ${c.court} (${c.type}): о ${prefTime}, ціна ${price} грн за ${dur} хв${actualIsPromo ? " 🔥 акція: 2 год за ціною 1!" : ""}`);
                 }
                 const notAtTime = available.filter(c => !atTime.includes(c));
                 if (notAtTime.length > 0) {
                   lines.push(`\nТакож доступні (але НЕ о ${prefTime}):`);
                   for (const c of notAtTime) {
                     const w = c.availableWindows[0];
-                    lines.push(`- ${c.court}: ${w.canStartFrom}–${w.canStartUntil}, ${w.totalPrice} грн${w.isPromo ? " 🔥 акція" : ""}`);
+                    const [nfH, nfM] = w.canStartFrom.split(":").map(Number);
+                    const earlyEndMins = (nfH * 60 + nfM) + dur;
+                    const earlyIsPromo = isWeekday && dur >= 120 && earlyEndMins <= 17 * 60;
+                    const earlyPrice = earlyIsPromo ? Math.round(w.pricePerHour * ((dur / 60) - 1)) : Math.round(w.pricePerHour * (dur / 60));
+                    lines.push(`- ${c.court}: ${w.canStartFrom}–${w.canStartUntil}, ${earlyPrice} грн${earlyIsPromo ? " 🔥 акція" : ""}`);
                   }
                 }
                 result = lines.join("\n");
@@ -1434,7 +1459,10 @@ async function callOpenAI(messages, senderId, depth = 0) {
                     const closestStart = Math.max(sfH * 60 + sfM, Math.min(prefMins, stH * 60 + stM));
                     const dist = Math.abs(closestStart - prefMins);
                     const closestTime = `${String(Math.floor(closestStart / 60)).padStart(2, "0")}:${String(closestStart % 60).padStart(2, "0")}`;
-                    scored.push({ court: c.court, type: c.type, closestTime, dist, totalPrice: w.totalPrice, isPromo: w.isPromo, canStartFrom: w.canStartFrom, canStartUntil: w.canStartUntil });
+                    const closestEndMins = closestStart + dur;
+                    const closestIsPromo = isWeekday && dur >= 120 && closestEndMins <= 17 * 60;
+                    const closestPrice = closestIsPromo ? Math.round(w.pricePerHour * ((dur / 60) - 1)) : Math.round(w.pricePerHour * (dur / 60));
+                    scored.push({ court: c.court, type: c.type, closestTime, dist, totalPrice: closestPrice, isPromo: closestIsPromo, pricePerHour: w.pricePerHour, canStartFrom: w.canStartFrom, canStartUntil: w.canStartUntil });
                   }
                 }
                 scored.sort((a, b) => a.dist - b.dist);
@@ -1450,7 +1478,12 @@ async function callOpenAI(messages, senderId, depth = 0) {
               lines.push(`ІНСТРУКЦІЯ: Покажи ВСІ ${available.length} кортів клієнту! НЕ скорочуй! Ціна вже ПРАВИЛЬНА — бери totalPrice як є! НЕ підставляй іншу ціну!\n`);
               for (const c of available) {
                 for (const w of c.availableWindows) {
-                  lines.push(`- ${c.court} (${c.type}): ${w.canStartFrom}–${w.canStartUntil}, ${w.totalPrice} грн за ${dur} хв${w.isPromo ? " 🔥 акція: 2 год за ціною 1!" : ""}`);
+                  const [wfH, wfM] = w.canStartFrom.split(":").map(Number);
+                  const wEndMins = (wfH * 60 + wfM) + dur;
+                  const wIsPromo = isWeekday && dur >= 120 && wEndMins <= 17 * 60;
+                  const wPrice = wIsPromo ? Math.round(w.pricePerHour * ((dur / 60) - 1)) : Math.round(w.pricePerHour * (dur / 60));
+                  const promoNote = wIsPromo ? ` 🔥 акція: 2 год за ціною 1!${w.promoUntil ? ` (старт до ${w.promoUntil})` : ""}` : "";
+                  lines.push(`- ${c.court} (${c.type}): ${w.canStartFrom}–${w.canStartUntil}, ${wPrice} грн за ${dur} хв${promoNote}`);
                 }
                 if (c.shorterWindows && c.shorterWindows.length > 0) {
                   for (const sw of c.shorterWindows) {
