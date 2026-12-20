@@ -301,13 +301,29 @@ const HOLIDAY_SCHEDULE = {
   "2026-12-31": { closesAt: 16, label: "31 грудня — скорочений день до 16:00" },
 };
 
-const PADEL_TIME_EVENTS = {
-  "2026-12-21": { from: "19:00", to: "21:00" },
-  "2026-12-28": { from: "19:00", to: "21:00" },
-};
+const PADEL_TIME_FILE = "/tmp/padel-time-events.json";
+let padelTimeEvents = {};
+
+async function loadPadelTimeEvents() {
+  try {
+    const data = await readFile(PADEL_TIME_FILE, "utf-8");
+    padelTimeEvents = JSON.parse(data);
+    const today = new Date().toISOString().slice(0, 10);
+    let cleaned = false;
+    for (const d of Object.keys(padelTimeEvents)) {
+      if (d < today) { delete padelTimeEvents[d]; cleaned = true; }
+    }
+    if (cleaned) await savePadelTimeEvents();
+    console.log(`[PadelTime] Loaded ${Object.keys(padelTimeEvents).length} events`);
+  } catch { /* first run */ }
+}
+
+async function savePadelTimeEvents() {
+  try { await writeFile(PADEL_TIME_FILE, JSON.stringify(padelTimeEvents, null, 2)); } catch {}
+}
 
 function getPadelTimeNote(date, prefTime, dur) {
-  const pt = PADEL_TIME_EVENTS[date];
+  const pt = padelTimeEvents[date];
   if (!pt) return null;
   const [ptFromH, ptFromM] = pt.from.split(":").map(Number);
   const [ptToH, ptToM] = pt.to.split(":").map(Number);
@@ -2095,6 +2111,97 @@ app.get("/tg-chat-id", async (req, res) => {
   }
 });
 
+// ─── Telegram Webhook (Padel Time commands) ─────────────
+
+async function setupTelegramWebhook() {
+  if (!TELEGRAM_BOT_TOKEN) return;
+  try {
+    const webhookUrl = `${RAILWAY_URL}/telegram-webhook`;
+    const r = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message"] }),
+    });
+    const data = await r.json();
+    console.log(`[Telegram] Webhook set: ${data.ok ? "✅" : "❌"} ${data.description || ""}`);
+  } catch (err) {
+    console.error(`[Telegram] Webhook setup failed: ${err.message}`);
+  }
+}
+
+function parseDateInput(text) {
+  const m = text.match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?$/);
+  if (!m) return null;
+  const day = m[1].padStart(2, "0");
+  const month = m[2].padStart(2, "0");
+  let year = m[3] ? (m[3].length === 2 ? "20" + m[3] : m[3]) : new Date().getFullYear().toString();
+  return `${year}-${month}-${day}`;
+}
+
+app.post("/telegram-webhook", async (req, res) => {
+  res.sendStatus(200);
+  const msg = req.body?.message;
+  if (!msg?.text || !msg.chat) return;
+
+  const chatId = msg.chat.id.toString();
+  const text = msg.text.trim();
+
+  if (!text.startsWith("/pt")) return;
+
+  const parts = text.split(/\s+/);
+  const cmd = parts[0].replace(/@.*$/, "");
+
+  async function reply(t) {
+    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text: t, parse_mode: "HTML" }),
+    });
+  }
+
+  if (cmd === "/pt") {
+    if (parts.length === 1 || parts[1] === "list") {
+      const entries = Object.entries(padelTimeEvents).sort(([a], [b]) => a.localeCompare(b));
+      if (entries.length === 0) {
+        return reply("📋 Немає запланованих Padel Time подій.\n\nДодати: /pt 28.12 19:00-21:00");
+      }
+      const lines = entries.map(([d, e]) => {
+        const [y, m, dd] = d.split("-");
+        return `  ${dd}.${m}.${y}  ${e.from}–${e.to}`;
+      });
+      return reply(`🤝 <b>Padel Time розклад:</b>\n${lines.join("\n")}\n\nДодати: /pt 28.12 19:00-21:00\nВидалити: /ptdel 28.12`);
+    }
+
+    const dateStr = parts[1];
+    const timeRange = parts[2];
+    const date = parseDateInput(dateStr);
+    if (!date) return reply("❌ Формат дати: ДД.ММ або ДД.ММ.РРРР\nПриклад: /pt 28.12 19:00-21:00");
+
+    const timeMatch = timeRange?.match(/^(\d{1,2}:\d{2})-(\d{1,2}:\d{2})$/);
+    if (!timeMatch) return reply("❌ Формат часу: ЧЧ:ММ-ЧЧ:ММ\nПриклад: /pt 28.12 19:00-21:00");
+
+    padelTimeEvents[date] = { from: timeMatch[1], to: timeMatch[2] };
+    await savePadelTimeEvents();
+    const [y, m, d] = date.split("-");
+    return reply(`✅ Padel Time додано: ${d}.${m}.${y} ${timeMatch[1]}–${timeMatch[2]}\n\nБот тепер знає про цю подію і підкаже клієнтам.`);
+  }
+
+  if (cmd === "/ptdel") {
+    const dateStr = parts[1];
+    if (!dateStr) return reply("❌ Вкажіть дату: /ptdel 28.12");
+    const date = parseDateInput(dateStr);
+    if (!date) return reply("❌ Формат дати: ДД.ММ або ДД.ММ.РРРР");
+    if (!padelTimeEvents[date]) {
+      const [y, m, d] = date.split("-");
+      return reply(`⚠️ Padel Time на ${d}.${m}.${y} не знайдено.`);
+    }
+    delete padelTimeEvents[date];
+    await savePadelTimeEvents();
+    const [y, m, d] = date.split("-");
+    return reply(`🗑 Padel Time на ${d}.${m}.${y} видалено.`);
+  }
+});
+
 // ─── Webhook Verification (Meta challenge) ────────────────
 
 app.get("/webhook", (req, res) => {
@@ -2578,4 +2685,6 @@ app.listen(PORT, async () => {
   console.log(`   Instagram:  ${INSTAGRAM_ACCESS_TOKEN ? "✅ configured" : "⚠️ NOT SET"}`);
   console.log(`   OpenAI:     ${OPENAI_API_KEY ? "✅ configured" : "⚠️ NOT SET"}`);
   await fetchBotId();
+  await loadPadelTimeEvents();
+  await setupTelegramWebhook();
 });
