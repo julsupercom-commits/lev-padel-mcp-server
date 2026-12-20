@@ -329,6 +329,15 @@ function getPadelTimeNote(date, prefTime, dur) {
   const [ptToH, ptToM] = pt.to.split(":").map(Number);
   const ptFromMins = ptFromH * 60 + ptFromM;
   const ptToMins = ptToH * 60 + ptToM;
+  const courts = pt.courts || [1,2,3,4,5,6,7,8,9];
+  const allNums = [0,1,2,3,4,5,6,7,8,9];
+  const freeCourts = allNums.filter(n => !courts.includes(n));
+  const freeNames = freeCourts.map(n => {
+    const c = COURT_CATALOG.find(cc => cc.num === n);
+    return c ? (n === 0 ? "iSolar (1×1)" : `#${n}`) : `#${n}`;
+  });
+  const freeNote = freeNames.length > 0 ? ` Вільні корти: ${freeNames.join(", ")}.` : "";
+  const courtsLabel = courts.length === 9 ? "корти 1–9" : `корти ${courts.join(", ")}`;
   if (prefTime) {
     const [pH, pM] = prefTime.split(":").map(Number);
     const pMins = pH * 60 + pM;
@@ -336,10 +345,10 @@ function getPadelTimeNote(date, prefTime, dur) {
     if (pEnd > ptFromMins && pMins < ptToMins) {
       const suggestStart = ptFromMins - dur;
       const suggestTime = suggestStart >= 480 ? `${String(Math.floor(suggestStart / 60)).padStart(2, "0")}:${String(suggestStart % 60).padStart(2, "0")}` : null;
-      return `🤝 PADEL TIME: ${pt.from}–${pt.to} всі корти зайняті під Padel Time (спільні ігри з гравцями вашого рівня). ${suggestTime ? `Можна забронювати з ${suggestTime} на ${dur} хв до початку Padel Time.` : ""} Або клієнт може приєднатися до Padel Time — запис у Telegram: https://t.me/+-j5dqQtZJcozYjUy (гілка «Padel time🎾»).`;
+      return `🤝 PADEL TIME: ${pt.from}–${pt.to} ${courtsLabel} зайняті під Padel Time (спільні ігри з гравцями вашого рівня).${freeNote} ${suggestTime ? `Можна забронювати з ${suggestTime} на ${dur} хв до початку Padel Time.` : ""} Або клієнт може приєднатися до Padel Time — запис у Telegram: https://t.me/+-j5dqQtZJcozYjUy (гілка «Padel time🎾»).`;
     }
   }
-  return `🤝 УВАГА: ${pt.from}–${pt.to} проходить Padel Time — спільні ігри з гравцями вашого рівня. В цей час корти зайняті. Запис на Padel Time в Telegram: https://t.me/+-j5dqQtZJcozYjUy`;
+  return `🤝 УВАГА: ${pt.from}–${pt.to} проходить Padel Time (${courtsLabel}).${freeNote} Запис на Padel Time в Telegram: https://t.me/+-j5dqQtZJcozYjUy`;
 }
 
 async function checkCourtAvailability(date, durationMin = 60) {
@@ -2165,27 +2174,45 @@ app.post("/telegram-webhook", async (req, res) => {
     if (parts.length === 1 || parts[1] === "list") {
       const entries = Object.entries(padelTimeEvents).sort(([a], [b]) => a.localeCompare(b));
       if (entries.length === 0) {
-        return reply("📋 Немає запланованих Padel Time подій.\n\nДодати: /pt 28.12 19:00-21:00");
+        return reply("📋 Немає запланованих Padel Time подій.\n\nДодати: /pt 28.12 19:00-21:00 1-8");
       }
       const lines = entries.map(([d, e]) => {
         const [y, m, dd] = d.split("-");
-        return `  ${dd}.${m}.${y}  ${e.from}–${e.to}`;
+        const cts = e.courts || [1,2,3,4,5,6,7,8,9];
+        return `  ${dd}.${m}.${y}  ${e.from}–${e.to}  корти: ${cts.join(",")}`;
       });
-      return reply(`🤝 <b>Padel Time розклад:</b>\n${lines.join("\n")}\n\nДодати: /pt 28.12 19:00-21:00\nВидалити: /ptdel 28.12`);
+      return reply(`🤝 <b>Padel Time розклад:</b>\n${lines.join("\n")}\n\nДодати: /pt 28.12 19:00-21:00 1-8\nВидалити: /ptdel 28.12`);
     }
 
     const dateStr = parts[1];
     const timeRange = parts[2];
+    const courtsStr = parts[3];
     const date = parseDateInput(dateStr);
-    if (!date) return reply("❌ Формат дати: ДД.ММ або ДД.ММ.РРРР\nПриклад: /pt 28.12 19:00-21:00");
+    if (!date) return reply("❌ Формат дати: ДД.ММ або ДД.ММ.РРРР\nПриклад: /pt 28.12 19:00-21:00 1-8");
 
     const timeMatch = timeRange?.match(/^(\d{1,2}:\d{2})-(\d{1,2}:\d{2})$/);
-    if (!timeMatch) return reply("❌ Формат часу: ЧЧ:ММ-ЧЧ:ММ\nПриклад: /pt 28.12 19:00-21:00");
+    if (!timeMatch) return reply("❌ Формат часу: ЧЧ:ММ-ЧЧ:ММ\nПриклад: /pt 28.12 19:00-21:00 1-8");
 
-    padelTimeEvents[date] = { from: timeMatch[1], to: timeMatch[2] };
+    let courts = [1,2,3,4,5,6,7,8,9];
+    if (courtsStr) {
+      const rangeMatch = courtsStr.match(/^(\d+)-(\d+)$/);
+      if (rangeMatch) {
+        const from = parseInt(rangeMatch[1]);
+        const to = parseInt(rangeMatch[2]);
+        courts = [];
+        for (let i = from; i <= to; i++) courts.push(i);
+      } else {
+        courts = courtsStr.split(",").map(Number).filter(n => !isNaN(n));
+      }
+    }
+
+    padelTimeEvents[date] = { from: timeMatch[1], to: timeMatch[2], courts };
     await savePadelTimeEvents();
     const [y, m, d] = date.split("-");
-    return reply(`✅ Padel Time додано: ${d}.${m}.${y} ${timeMatch[1]}–${timeMatch[2]}\n\nБот тепер знає про цю подію і підкаже клієнтам.`);
+    const allNums = [0,1,2,3,4,5,6,7,8,9];
+    const freeCourts = allNums.filter(n => !courts.includes(n));
+    const freeLabel = freeCourts.length > 0 ? `\nВільні: ${freeCourts.map(n => n === 0 ? "iSolar" : `#${n}`).join(", ")}` : "";
+    return reply(`✅ Padel Time додано: ${d}.${m}.${y} ${timeMatch[1]}–${timeMatch[2]}\nКорти: ${courts.join(", ")}${freeLabel}\n\nБот тепер знає і підкаже клієнтам.`);
   }
 
   if (cmd === "/ptdel") {
