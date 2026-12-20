@@ -301,6 +301,31 @@ const HOLIDAY_SCHEDULE = {
   "2026-12-31": { closesAt: 16, label: "31 грудня — скорочений день до 16:00" },
 };
 
+const PADEL_TIME_EVENTS = {
+  "2026-12-21": { from: "19:00", to: "21:00" },
+  "2026-12-28": { from: "19:00", to: "21:00" },
+};
+
+function getPadelTimeNote(date, prefTime, dur) {
+  const pt = PADEL_TIME_EVENTS[date];
+  if (!pt) return null;
+  const [ptFromH, ptFromM] = pt.from.split(":").map(Number);
+  const [ptToH, ptToM] = pt.to.split(":").map(Number);
+  const ptFromMins = ptFromH * 60 + ptFromM;
+  const ptToMins = ptToH * 60 + ptToM;
+  if (prefTime) {
+    const [pH, pM] = prefTime.split(":").map(Number);
+    const pMins = pH * 60 + pM;
+    const pEnd = pMins + dur;
+    if (pEnd > ptFromMins && pMins < ptToMins) {
+      const suggestStart = ptFromMins - dur;
+      const suggestTime = suggestStart >= 480 ? `${String(Math.floor(suggestStart / 60)).padStart(2, "0")}:${String(suggestStart % 60).padStart(2, "0")}` : null;
+      return `🤝 PADEL TIME: ${pt.from}–${pt.to} всі корти зайняті під Padel Time (спільні ігри з гравцями вашого рівня). ${suggestTime ? `Можна забронювати з ${suggestTime} на ${dur} хв до початку Padel Time.` : ""} Або клієнт може приєднатися до Padel Time — запис у Telegram: https://t.me/+-j5dqQtZJcozYjUy (гілка «Padel time🎾»).`;
+    }
+  }
+  return `🤝 УВАГА: ${pt.from}–${pt.to} проходить Padel Time — спільні ігри з гравцями вашого рівня. В цей час корти зайняті. Запис на Padel Time в Telegram: https://t.me/+-j5dqQtZJcozYjUy`;
+}
+
 async function checkCourtAvailability(date, durationMin = 60) {
   const holiday = HOLIDAY_SCHEDULE[date];
   if (holiday?.closed) {
@@ -1457,11 +1482,14 @@ async function callOpenAI(messages, senderId, depth = 0) {
                 })
               );
 
+              const padelTimeNote = getPadelTimeNote(args.date, prefTime, dur);
+
               if (atTime.length > 0) {
                 const bookingEndMins = prefMins + dur;
                 const actualIsPromo = isWeekday && dur >= 120 && bookingEndMins <= 17 * 60;
                 const lines = [`РЕЗУЛЬТАТ: ${atTime.length} кортів ДОСТУПНІ о ${prefTime} на ${dur} хвилин! Дата: ${args.date} (${dayLabel}). Тариф: ${priceTier}.\n`];
                 lines.push(`ІНСТРУКЦІЯ: Покажи клієнту ВСІ ${atTime.length} кортів нижче! НЕ скорочуй список! Ціна вже ПРАВИЛЬНА — просто бери totalPrice як є! НЕ підставляй іншу ціну!\n`);
+                if (padelTimeNote) lines.push(padelTimeNote + "\n");
                 if (!actualIsPromo && isWeekday && dur >= 120 && prefMins >= 15 * 60) {
                   const promoLast = `${String(Math.floor((17 * 60 - dur) / 60)).padStart(2, "0")}:${String((17 * 60 - dur) % 60).padStart(2, "0")}`;
                   lines.push(`⚠️ Акція "2 год за ціною 1" НЕ діє о ${prefTime} — бронювання закінчується після 17:00. Акція діє для старту до ${promoLast} включно.\n`);
@@ -1491,6 +1519,7 @@ async function callOpenAI(messages, senderId, depth = 0) {
               } else {
                 const lines = [`РЕЗУЛЬТАТ: О ${prefTime} ЖОДЕН корт не доступний на ${dur} хвилин. Дата: ${args.date} (${dayLabel}). Тариф: ${priceTier}.\n`];
                 lines.push(`ІНСТРУКЦІЯ: Покажи 2-3 найближчих варіанти до ${prefTime}. НЕ показуй всі 10! Ціна вже ПРАВИЛЬНА — бери totalPrice як є!\n`);
+                if (padelTimeNote) lines.push(padelTimeNote + "\n");
                 const scored = [];
                 for (const c of available) {
                   for (const w of c.availableWindows) {
@@ -1514,8 +1543,10 @@ async function callOpenAI(messages, senderId, depth = 0) {
                 result = lines.join("\n");
               }
             } else {
+              const padelTimeNoteGeneral = getPadelTimeNote(args.date, null, dur);
               const lines = [`РЕЗУЛЬТАТ: ${available.length} з ${enriched.length} кортів доступні на ${dur} хвилин. Дата: ${args.date} (${dayLabel}). Тариф: ${priceTier}.\n`];
               lines.push(`ІНСТРУКЦІЯ: Покажи ВСІ ${available.length} кортів клієнту! НЕ скорочуй! Ціна вже ПРАВИЛЬНА — бери totalPrice як є! НЕ підставляй іншу ціну!\n`);
+              if (padelTimeNoteGeneral) lines.push(padelTimeNoteGeneral + "\n");
               for (const c of available) {
                 for (const w of c.availableWindows) {
                   const [wfH, wfM] = w.canStartFrom.split(":").map(Number);
