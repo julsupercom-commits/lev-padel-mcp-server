@@ -2148,6 +2148,8 @@ app.post("/telegram-webhook", async (req, res) => {
 
   if (!text.startsWith("/pt")) return;
 
+  if (chatId !== TELEGRAM_CHAT_ID) return;
+
   const parts = text.split(/\s+/);
   const cmd = parts[0].replace(/@.*$/, "");
 
