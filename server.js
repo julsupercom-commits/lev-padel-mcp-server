@@ -1622,8 +1622,11 @@ async function callOpenAI(messages, senderId, depth = 0) {
               const leadResult = await createLeadInCRM(args);
               if (leadResult.success) {
                 result = "Лід успішно створено в CRM! Адміністратор отримав сповіщення в Telegram.";
-                // Set follow-up: if client doesn't confirm payment → remind
-                setFollowup(senderId, "payment_pending");
+                const notesLower = (args.notes || "").toLowerCase();
+                const isAdminHandled = /корпоратив|тренер|тренування|масаж|сертифікат|подарунк|padel.?time/.test(notesLower);
+                if (!isAdminHandled) {
+                  setFollowup(senderId, "payment_pending");
+                }
               } else {
                 result = `Помилка CRM: ${leadResult.error}. Адміністратор все одно отримав сповіщення — заявку обробить.`;
               }
