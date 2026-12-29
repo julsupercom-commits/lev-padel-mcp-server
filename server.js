@@ -345,10 +345,10 @@ function getPadelTimeNote(date, prefTime, dur) {
     if (pEnd > ptFromMins && pMins < ptToMins) {
       const suggestStart = ptFromMins - dur;
       const suggestTime = suggestStart >= 480 ? `${String(Math.floor(suggestStart / 60)).padStart(2, "0")}:${String(suggestStart % 60).padStart(2, "0")}` : null;
-      return `🤝 PADEL TIME: ${pt.from}–${pt.to} ${courtsLabel} зайняті під Padel Time (спільні ігри з гравцями вашого рівня).${freeNote} ${suggestTime ? `Можна забронювати з ${suggestTime} на ${dur} хв до початку Padel Time.` : ""} Або клієнт може приєднатися до Padel Time — запис у Telegram: https://t.me/+-j5dqQtZJcozYjUy (гілка «Padel time🎾»).`;
+      return `🤝 PADEL TIME: ${pt.from}–${pt.to} ${courtsLabel} зайняті під Padel Time (спільні ігри з гравцями вашого рівня, вартість участі 1100 грн).${freeNote} ${suggestTime ? `Можна забронювати з ${suggestTime} на ${dur} хв до початку Padel Time.` : ""} Або клієнт може приєднатися до Padel Time — запис у Telegram: https://t.me/+-j5dqQtZJcozYjUy (гілка «Padel time🎾»).`;
     }
   }
-  return `🤝 УВАГА: ${pt.from}–${pt.to} проходить Padel Time (${courtsLabel}).${freeNote} Запис на Padel Time в Telegram: https://t.me/+-j5dqQtZJcozYjUy`;
+  return `🤝 УВАГА: ${pt.from}–${pt.to} проходить Padel Time (${courtsLabel}, вартість участі 1100 грн).${freeNote} Запис на Padel Time в Telegram: https://t.me/+-j5dqQtZJcozYjUy`;
 }
 
 async function checkCourtAvailability(date, durationMin = 60) {
@@ -1115,7 +1115,7 @@ notes для ліда: "Instagram DM | З реклами «2 за 1». Брон�
 
 🎓 Тренування з тренером — для тих, хто хоче вивчити техніку з нуля (1 год, ракетки та м'ячі включені!)
 🏟 Просто забронювати корт — приходьте з друзями та грайте самостійно (ракетки можна орендувати)
-🤝 Padel Time — щотижневі ігри з гравцями вашого рівня, можна прийти самому, компанія знайдеться!
+🤝 Padel Time — щотижневі ігри з гравцями вашого рівня, можна прийти самому, компанія знайдеться! (1100 грн)
 
 Що вам ближче? 😊
 
@@ -1154,6 +1154,7 @@ notes для ліда: "Instagram DM | З реклами «2 за 1». Брон�
 
 Крок 2В — Якщо обрав PADEL TIME:
 Padel Time — це щотижневі ігри з гравцями вашого рівня 🤝
+💰 Вартість участі — 1100 грн
 
 Це ідеально для новачків — можна прийти навіть самому, компанія знайдеться! Є різні рівні: D, D+, C, C-.
 
@@ -1175,7 +1176,7 @@ create_lead з notes = "Instagram DM | НОВАЧОК з реклами. Пер�
 Фінальне: «Записала! 🎾 Адміністратор зв'яжеться найближчим часом та підбере тренера і зручний час. Чекаємо вас на Пластова 7, Львів! 💛» → СТОП.
 
 Відповіді на конкретні питання:
-- «Як знайти партнера для гри?» → «Є чудовий варіант — Padel Time! Це щотижневі ігри з гравцями вашого рівня, можна прийти самому 🤝 Запис у Telegram: https://t.me/+-j5dqQtZJcozYjUy (гілка «Padel time🎾»)»
+- «Як знайти партнера для гри?» → «Є чудовий варіант — Padel Time! Це щотижневі ігри з гравцями вашого рівня, можна прийти самому 🤝 Вартість участі — 1100 грн. Запис у Telegram: https://t.me/+-j5dqQtZJcozYjUy (гілка «Padel time🎾»)»
 - «Чи можна орендувати ракетку?» → «Так! Ракетки від 100 грн/год, а на тренуванні з тренером — безкоштовно! 🏸»
 - «Чи потрібен досвід?» → «Ні, абсолютно! Падел ідеально підходить для початківців. Можна прийти з тренером або просто пограти з друзями 😊»
 
@@ -1251,7 +1252,7 @@ notes для ліда: "Instagram DM | З реклами «Немає коман
 Підкажіть, чим можу допомогти?
 🏟 Забронювати корт
 🎓 Записатись на тренування з тренером
-🤝 Padel Time — спільні ігри (можна прийти самому!)
+🤝 Padel Time — спільні ігри (можна прийти самому!) — 1100 грн
 ❓ Дізнатись більше про падел
 
 Далі — за відповіддю клієнта переходь до відповідного сценарію.
@@ -1280,7 +1281,7 @@ notes для ліда: "Instagram DM | З реклами «Немає коман
 
 ## ІНШІ ТЕМИ
 
-- Турніри та Padel Time: рівні D, D+, C, C-. Запис через наш Telegram-канал:
+- Турніри та Padel Time: рівні D, D+, C, C-. Вартість участі в Padel Time — 1100 грн. Запис через наш Telegram-канал:
   👉 https://t.me/+-j5dqQtZJcozYjUy
   Гілка «Padel tournament🏆» — реєстрація на турніри
   Гілка «Padel time🎾» — запис на Padel Time
