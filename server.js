@@ -1799,6 +1799,33 @@ async function processMessage(senderId, userTexts, imageDataUrls = []) {
       }
     }
 
+    // ── Safety net #2: phone in messages but no lead created ──
+    if (!leadCreated.get(senderId) && conv.messages.length >= 4) {
+      const recentUserMsgs = conv.messages
+        .filter(m => m.role === "user")
+        .slice(-4)
+        .map(m => typeof m.content === "string" ? m.content : (Array.isArray(m.content) ? m.content.filter(c => c.type === "text").map(c => c.text).join(" ") : ""))
+        .join("\n");
+      const phoneMatch2 = recentUserMsgs.match(/(\+?3?8?0\d{9}|\b0\d{9}\b|\b0\d{2}\s?\d{3}\s?\d{2}\s?\d{2}\b)/);
+      if (phoneMatch2) {
+        const phone2 = phoneMatch2[1].replace(/\s/g, "");
+        const phoneClean2 = phone2.replace(/\D/g, "");
+        if (!recentLeads[phoneClean2]) {
+          const lines2 = recentUserMsgs.replace(/(\+?3?8?0\d{9}|0\d{9})/g, "").replace(/[^\p{L}\s'ʼ-]/gu, " ").trim().split(/\n/);
+          let name2 = "";
+          for (const l of lines2) {
+            const cl = l.trim();
+            if (cl.match(/^[\p{Lu}][\p{Ll}'ʼ-]+(\s+[\p{Lu}][\p{Ll}'ʼ-]+){0,2}$/u) && cl.length >= 3 && cl.length < 40) { name2 = cl; break; }
+          }
+          if (!name2) name2 = "Клієнт (ім'я в DM)";
+          console.warn(`[SafetyNet2] Phone ${phone2} found but no lead! Auto-creating.`);
+          leadCreated.set(senderId, true);
+          recentLeads[phoneClean2] = Date.now(); saveRecentLeads();
+          await createLeadInCRM({ name: name2, phone: phone2, instagram: senderId, notes: "Instagram DM | AUTO-SAFETY-NET: Клієнт надав телефон, але бот не створив лід. Перевірте деталі в DM." });
+        }
+      }
+    }
+
     // ── Abandoned conversation follow-up ──
     // If no higher-priority followup is set (court_shown, payment_pending),
     // schedule an abandoned-chat reminder based on conversation topic.
