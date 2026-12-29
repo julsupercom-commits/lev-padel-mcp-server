@@ -877,7 +877,8 @@ P.S. Без передоплати клуб не може гарантувати
 
 ## 🔥 АКЦІЯ: 2 ГОДИНИ ЗА ЦІНОЮ 1!
 
-З 11.11.2026 діє акція: 2 години оренди корту за ціною 1 години!
+З 11.11.2026 по 31.12.2026 діє акція: 2 години оренди корту за ціною 1 години!
+⚠️ Акція діє ТІЛЬКИ до 31 грудня 2026! Після цієї дати — стандартні ціни!
 ⏰ Коли: БУДНІ (Пн-Пт), бронювання повинно ЗАКІНЧИТИСЯ до 17:00!
 ⏰ Це означає: останній можливий старт для 2-годинного бронювання — 15:00 (тому що 15:00 + 2 год = 17:00).
 💰 Вартість: корт 2×2 — 1100 грн за 2 години (замість 2200), корт 1×1 — 800 грн за 2 години (замість 1600)
@@ -1459,6 +1460,7 @@ async function callOpenAI(messages, senderId, depth = 0) {
           } else {
             const dObj = new Date(args.date + "T12:00:00");
             const isWeekday = dObj.getDay() !== 0 && dObj.getDay() !== 6;
+            const promoActive = args.date <= "2026-12-31";
             const dayNames = ["неділя", "понеділок", "вівторок", "середа", "четвер", "п'ятниця", "субота"];
             const dayLabel = dayNames[dObj.getDay()];
             const priceTier = isWeekday ? "БУДНІЙ (офпік до 17:00 = 1100, пік з 17:00 = 1600)" : "ВИХІДНИЙ (весь день = 1600 грн/год)";
@@ -1485,10 +1487,10 @@ async function callOpenAI(messages, senderId, depth = 0) {
                   const latestMins = (tH * 60 + tM) - dur;
                   const latestStart = `${String(Math.floor(latestMins / 60)).padStart(2, "0")}:${String(latestMins % 60).padStart(2, "0")}`;
                   const promoEndLimit = 17 * 60;
-                  const isPromo = isWeekday && dur >= 120 && (fH * 60 + dur) <= promoEndLimit;
+                  const isPromo = promoActive && isWeekday && dur >= 120 && (fH * 60 + dur) <= promoEndLimit;
                   const totalPrice = isPromo ? Math.round(blk.price * ((dur / 60) - 1)) : Math.round(blk.price * (dur / 60));
                   const promoLatestStartMins = promoEndLimit - dur;
-                  const promoUntil = isWeekday && dur >= 120 && fH * 60 < promoEndLimit
+                  const promoUntil = promoActive && isWeekday && dur >= 120 && fH * 60 < promoEndLimit
                     ? `${String(Math.floor(promoLatestStartMins / 60)).padStart(2, "0")}:${String(promoLatestStartMins % 60).padStart(2, "0")}`
                     : null;
                   return {
@@ -1524,11 +1526,11 @@ async function callOpenAI(messages, senderId, depth = 0) {
 
               if (atTime.length > 0) {
                 const bookingEndMins = prefMins + dur;
-                const actualIsPromo = isWeekday && dur >= 120 && bookingEndMins <= 17 * 60;
+                const actualIsPromo = promoActive && isWeekday && dur >= 120 && bookingEndMins <= 17 * 60;
                 const lines = [`РЕЗУЛЬТАТ: ${atTime.length} кортів ДОСТУПНІ о ${prefTime} на ${dur} хвилин! Дата: ${args.date} (${dayLabel}). Тариф: ${priceTier}.\n`];
                 lines.push(`ІНСТРУКЦІЯ: Покажи клієнту ВСІ ${atTime.length} кортів нижче! НЕ скорочуй список! Ціна вже ПРАВИЛЬНА — просто бери totalPrice як є! НЕ підставляй іншу ціну!\n`);
                 if (padelTimeNote) lines.push(padelTimeNote + "\n");
-                if (!actualIsPromo && isWeekday && dur >= 120 && prefMins >= 15 * 60) {
+                if (!actualIsPromo && promoActive && isWeekday && dur >= 120 && prefMins >= 15 * 60) {
                   const promoLast = `${String(Math.floor((17 * 60 - dur) / 60)).padStart(2, "0")}:${String((17 * 60 - dur) % 60).padStart(2, "0")}`;
                   lines.push(`⚠️ Акція "2 год за ціною 1" НЕ діє о ${prefTime} — бронювання закінчується після 17:00. Акція діє для старту до ${promoLast} включно.\n`);
                 }
@@ -1548,7 +1550,7 @@ async function callOpenAI(messages, senderId, depth = 0) {
                     const w = c.availableWindows[0];
                     const [nfH, nfM] = w.canStartFrom.split(":").map(Number);
                     const earlyEndMins = (nfH * 60 + nfM) + dur;
-                    const earlyIsPromo = isWeekday && dur >= 120 && earlyEndMins <= 17 * 60;
+                    const earlyIsPromo = promoActive && isWeekday && dur >= 120 && earlyEndMins <= 17 * 60;
                     const earlyPrice = earlyIsPromo ? Math.round(w.pricePerHour * ((dur / 60) - 1)) : Math.round(w.pricePerHour * (dur / 60));
                     lines.push(`- ${c.court}: ${w.canStartFrom}–${w.canStartUntil}, ${earlyPrice} грн${earlyIsPromo ? " 🔥 акція" : ""}`);
                   }
@@ -1567,7 +1569,7 @@ async function callOpenAI(messages, senderId, depth = 0) {
                     const dist = Math.abs(closestStart - prefMins);
                     const closestTime = `${String(Math.floor(closestStart / 60)).padStart(2, "0")}:${String(closestStart % 60).padStart(2, "0")}`;
                     const closestEndMins = closestStart + dur;
-                    const closestIsPromo = isWeekday && dur >= 120 && closestEndMins <= 17 * 60;
+                    const closestIsPromo = promoActive && isWeekday && dur >= 120 && closestEndMins <= 17 * 60;
                     const closestPrice = closestIsPromo ? Math.round(w.pricePerHour * ((dur / 60) - 1)) : Math.round(w.pricePerHour * (dur / 60));
                     scored.push({ court: c.court, type: c.type, closestTime, dist, totalPrice: closestPrice, isPromo: closestIsPromo, pricePerHour: w.pricePerHour, canStartFrom: w.canStartFrom, canStartUntil: w.canStartUntil });
                   }
@@ -1589,7 +1591,7 @@ async function callOpenAI(messages, senderId, depth = 0) {
                 for (const w of c.availableWindows) {
                   const [wfH, wfM] = w.canStartFrom.split(":").map(Number);
                   const wEndMins = (wfH * 60 + wfM) + dur;
-                  const wIsPromo = isWeekday && dur >= 120 && wEndMins <= 17 * 60;
+                  const wIsPromo = promoActive && isWeekday && dur >= 120 && wEndMins <= 17 * 60;
                   const wPrice = wIsPromo ? Math.round(w.pricePerHour * ((dur / 60) - 1)) : Math.round(w.pricePerHour * (dur / 60));
                   const promoNote = wIsPromo ? ` 🔥 акція: 2 год за ціною 1!${w.promoUntil ? ` (старт до ${w.promoUntil})` : ""}` : "";
                   lines.push(`- ${c.court} (${c.type}): ${w.canStartFrom}–${w.canStartUntil}, ${wPrice} грн за ${dur} хв${promoNote}`);
