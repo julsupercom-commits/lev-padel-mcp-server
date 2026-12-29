@@ -2520,6 +2520,22 @@ app.post("/webhook", async (req, res) => {
             console.log(`[Webhook] Ephemeral/vanish message from ${senderId} (${types.join(", ")}) — skipping`);
             continue;
           }
+          // Contact cards / templates / fallback — extract useful text
+          else if (types.includes("template") || types.includes("fallback")) {
+            const parts = [];
+            for (const att of event.message.attachments) {
+              if (att.title) parts.push(att.title);
+              if (att.subtitle) parts.push(att.subtitle);
+              if (att.payload?.title) parts.push(att.payload.title);
+              if (att.payload?.subtitle) parts.push(att.payload.subtitle);
+              if (att.payload?.url) parts.push(att.payload.url);
+            }
+            const extracted = parts.filter(Boolean).join(" | ");
+            messageText = extracted
+              ? `[Клієнт надіслав контакт/картку: ${extracted}]`
+              : `[Клієнт надіслав: ${types.join(", ")}]`;
+            console.log(`[Webhook] Template/contact card from ${senderId}: ${messageText.substring(0, 120)}`);
+          }
           // Other unknown attachment types
           else {
             messageText = `[Клієнт надіслав: ${types.join(", ")}]`;
