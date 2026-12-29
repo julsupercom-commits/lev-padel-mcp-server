@@ -68,6 +68,23 @@ async function fetchBotId() {
 const conversations = new Map(); // senderId -> { messages: [], lastActivity }
 const CONVERSATION_TTL = 24 * 60 * 60 * 1000; // 24 hours — bot remembers conversation for a full day
 const leadCreated = new Map(); // senderId -> true (enforce once-only rule)
+const RECENT_LEADS_FILE = "/tmp/recent-leads.json";
+let recentLeads = {}; // phone -> timestamp
+
+async function loadRecentLeads() {
+  try {
+    const data = await readFile(RECENT_LEADS_FILE, "utf-8");
+    recentLeads = JSON.parse(data);
+    const now = Date.now();
+    for (const [phone, ts] of Object.entries(recentLeads)) {
+      if (now - ts > 24 * 60 * 60 * 1000) delete recentLeads[phone];
+    }
+    await saveRecentLeads();
+  } catch {}
+}
+async function saveRecentLeads() {
+  try { await writeFile(RECENT_LEADS_FILE, JSON.stringify(recentLeads)); } catch {}
+}
 
 // Human takeover: when admin replies manually, bot pauses for 2 hours
 const humanTakeover = new Map(); // recipientId -> timestamp when admin replied
@@ -1613,9 +1630,11 @@ async function callOpenAI(messages, senderId, depth = 0) {
           if (!avail.error) setFollowup(senderId, "court_shown");
         } else if (toolCall.function.name === "create_lead") {
           // Enforce once-only rule
-          if (leadCreated.get(senderId)) {
-            console.log(`[Bot] Lead already created for ${senderId}, skipping`);
-            result = "Лід вже створений раніше в цьому діалозі. Не створюй повторно.";
+          const phoneClean = (args.phone || "").replace(/\D/g, "");
+          const recentDup = phoneClean && recentLeads[phoneClean] && (Date.now() - recentLeads[phoneClean] < 2 * 60 * 60 * 1000);
+          if (leadCreated.get(senderId) || recentDup) {
+            console.log(`[Bot] Lead already created for ${senderId} (phone dup: ${!!recentDup}), skipping`);
+            result = "Лід вже створений раніше для цього клієнта. Не створюй повторно. Скажи клієнту що заявку вже зафіксовано і адміністратор зв'яжеться.";
           } else {
             // Validate: reject placeholder/fake data
             const fakePat = /XXXX|user_instagram|example|test_user|приклад/i;
@@ -1626,6 +1645,7 @@ async function callOpenAI(messages, senderId, depth = 0) {
               console.log(`[Bot] Creating lead: ${args.name}, ${args.phone}`);
               // Mark as created BEFORE the call to prevent double-send
               leadCreated.set(senderId, true);
+              if (phoneClean) { recentLeads[phoneClean] = Date.now(); saveRecentLeads(); }
               // Track if this lead came after a follow-up
               const fType = followupSentTo.get(senderId);
               if (fType) {
@@ -2733,5 +2753,6 @@ app.listen(PORT, async () => {
   console.log(`   OpenAI:     ${OPENAI_API_KEY ? "✅ configured" : "⚠️ NOT SET"}`);
   await fetchBotId();
   await loadPadelTimeEvents();
+  await loadRecentLeads();
   await setupTelegramWebhook();
 });
