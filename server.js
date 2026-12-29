@@ -2529,11 +2529,24 @@ app.post("/webhook", async (req, res) => {
               if (att.payload?.title) parts.push(att.payload.title);
               if (att.payload?.subtitle) parts.push(att.payload.subtitle);
               if (att.payload?.url) parts.push(att.payload.url);
+              if (att.payload?.elements) {
+                for (const el of att.payload.elements) {
+                  if (el.title) parts.push(el.title);
+                  if (el.subtitle) parts.push(el.subtitle);
+                  if (el.buttons) {
+                    for (const btn of el.buttons) {
+                      if (btn.title && btn.url) parts.push(`${btn.title}: ${btn.url}`);
+                      else if (btn.title) parts.push(btn.title);
+                    }
+                  }
+                }
+              }
             }
+            console.log(`[Webhook] Template/contact raw from ${senderId}: ${JSON.stringify(event.message.attachments).substring(0, 500)}`);
             const extracted = parts.filter(Boolean).join(" | ");
             messageText = extracted
               ? `[Клієнт надіслав контакт/картку: ${extracted}]`
-              : `[Клієнт надіслав: ${types.join(", ")}]`;
+              : `[Клієнт надіслав контактну картку, але бот не зміг прочитати дані. Попроси клієнта написати ім'я та телефон ТЕКСТОМ, наприклад: "Іванов Іван 0501234567"]`;
             console.log(`[Webhook] Template/contact card from ${senderId}: ${messageText.substring(0, 120)}`);
           }
           // Other unknown attachment types
